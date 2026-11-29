@@ -206,12 +206,7 @@ defmodule Restdis.Cache.DiskCache do
     tenant_dir = Path.join(data_dir, tenant_id)
     File.mkdir_p!(tenant_dir)
 
-    store =
-      FeoxDB.open!(
-        path: Path.join(tenant_dir, @store_file),
-        # Sparse file: only blocks actually written use disk.
-        file_size: 2 * cap_bytes(name)
-      )
+    store = FeoxDB.open!(store_opts(name, Path.join(tenant_dir, @store_file)))
 
     TenantRegistry.put_value(name, tenant_id, :dc_store, store)
     {bytes, persist_count, evict_idx, persist_keys} = rebuild_index(store)
@@ -386,6 +381,19 @@ defmodule Restdis.Cache.DiskCache do
   defp expire_entry(key, %{name: name, tenant_id: tenant_id} = state) do
     HotCache.delete_local(name, tenant_id, key)
     drop_entry(state, key)
+  end
+
+  @doc false
+  # FeoxDB reserves 2^hash_bits buckets at open (2^23, ~256 MB, by default) and grows past them.
+  @spec store_opts(atom(), String.t()) :: keyword()
+  def store_opts(name, path) do
+    # Sparse file: only blocks actually written use disk.
+    opts = [path: path, file_size: 2 * cap_bytes(name)]
+
+    case InstanceConfig.get(name, :disk_hash_bits) do
+      nil -> opts
+      bits -> Keyword.put(opts, :hash_bits, bits)
+    end
   end
 
   defp cap_bytes(name), do: InstanceConfig.get(name, :disk_cap_bytes, @default_cap_bytes)
