@@ -22,6 +22,7 @@ defmodule Restdis.Cache.InstanceConfig do
           replication_transport: module(),
           ets_cap_bytes: pos_integer(),
           disk_cap_bytes: pos_integer(),
+          disk_hash_bits: pos_integer() | nil,
           persist_cap: pos_integer()
         }
 
@@ -43,6 +44,7 @@ defmodule Restdis.Cache.InstanceConfig do
         ),
       ets_cap_bytes: Keyword.get(opts, :ets_cap_bytes, @default_ets_cap_bytes),
       disk_cap_bytes: Keyword.get(opts, :disk_cap_bytes, @default_disk_cap_bytes),
+      disk_hash_bits: Keyword.get(opts, :disk_hash_bits),
       persist_cap: Keyword.get(opts, :persist_cap, @default_persist_cap)
     }
 

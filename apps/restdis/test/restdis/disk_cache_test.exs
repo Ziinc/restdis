@@ -70,7 +70,9 @@ defmodule Restdis.Cache.DiskCacheTest do
       on_exit(fn -> Restdis.Cache.flush_tenant(tenant_id) end)
 
       keys = for i <- 1..200, do: Key.build(:table, "t#{i}", %{})
-      for {key, i} <- Enum.with_index(keys), do: DiskCache.put(tenant_id, key, i, name: Restdis.Cache)
+
+      for {key, i} <- Enum.with_index(keys),
+          do: DiskCache.put(tenant_id, key, i, name: Restdis.Cache)
 
       for {key, i} <- Enum.with_index(keys),
           do: assert({:ok, ^i} = DiskCache.get(Restdis.Cache, tenant_id, key))
