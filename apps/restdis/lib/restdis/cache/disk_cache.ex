@@ -384,8 +384,7 @@ defmodule Restdis.Cache.DiskCache do
   end
 
   @doc false
-  # FeoxDB reserves 2^hash_bits index buckets at open (2^23, about 256 MB, by default) and grows
-  # past them with use, so `:disk_hash_bits` only sets the starting reservation.
+  # FeoxDB reserves 2^hash_bits buckets at open (2^23, ~256 MB, by default) and grows past them.
   @spec store_opts(atom(), String.t()) :: keyword()
   def store_opts(name, path) do
     # Sparse file: only blocks actually written use disk.
