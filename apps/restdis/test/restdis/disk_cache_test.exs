@@ -42,6 +42,41 @@ defmodule Restdis.Cache.DiskCacheTest do
     assert {:ok, ^value} = DiskCache.get(Restdis.Cache, tenant_id, key)
   end
 
+  describe "disk_hash_bits" do
+    setup do
+      previous = InstanceConfig.get(Restdis.Cache, :disk_hash_bits)
+      on_exit(fn -> InstanceConfig.put_field(Restdis.Cache, :disk_hash_bits, previous) end)
+    end
+
+    test "defaults to nil, so FeoxDB sizes its index itself" do
+      assert InstanceConfig.get(Restdis.Cache, :disk_hash_bits) == nil
+      refute Keyword.has_key?(DiskCache.store_opts(Restdis.Cache, "/tmp/s.feox"), :hash_bits)
+    end
+
+    test "start_link/1 keeps disk_hash_bits for the instance" do
+      :ok = InstanceConfig.put(:hash_bits_instance, disk_hash_bits: 12)
+      assert InstanceConfig.get(:hash_bits_instance, :disk_hash_bits) == 12
+    end
+
+    test "opens the tenant's FeoxDB store with hash_bits" do
+      InstanceConfig.put_field(Restdis.Cache, :disk_hash_bits, 12)
+      assert DiskCache.store_opts(Restdis.Cache, "/tmp/s.feox")[:hash_bits] == 12
+    end
+
+    test "a store opened with a tiny index still holds more entries than its buckets" do
+      InstanceConfig.put_field(Restdis.Cache, :disk_hash_bits, 2)
+      tenant_id = "dc_small_index_#{System.unique_integer([:positive])}"
+      TenantSupervisor.ensure_started(Restdis.Cache, tenant_id)
+      on_exit(fn -> Restdis.Cache.flush_tenant(tenant_id) end)
+
+      keys = for i <- 1..200, do: Key.build(:table, "t#{i}", %{})
+      for {key, i} <- Enum.with_index(keys), do: DiskCache.put(tenant_id, key, i, name: Restdis.Cache)
+
+      for {key, i} <- Enum.with_index(keys),
+          do: assert({:ok, ^i} = DiskCache.get(Restdis.Cache, tenant_id, key))
+    end
+  end
+
   test "persisted_entries/1 returns [] when the disk cache is not running" do
     tenant_id = "dc_never_started_#{System.unique_integer([:positive])}"
     assert DiskCache.persisted_entries(Restdis.Cache, tenant_id) == []
